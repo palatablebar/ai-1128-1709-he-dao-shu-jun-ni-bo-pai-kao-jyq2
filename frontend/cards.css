@@ -1,0 +1,8 @@
+.panel { min-width: 0; padding: var(--pad); border: 1px solid #355963; background: #163940; border-radius: 2px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; flex-wrap: wrap; margin-bottom: 13px; }
+.reading { text-align: right; font-weight: 719; }
+.details dl { display: grid; grid-template-columns: minmax(65px,0.725fr) minmax(100px,1.2fr); gap: 0 3px; margin: 0; }
+.details dt,.details dd { min-width: 0; margin: 0; padding: 8px 0; border-bottom: 1px solid #31565a; font-size: 11px; overflow-wrap: anywhere; }
+#issued { display: block; margin-top: 15px; color: var(--good); font-weight: 727; }
+#message { min-height: 1.4em; color: var(--muted); font-size: 11px; margin: 9px 0 0; }
+.empty { padding: 15px 7px; color: var(--muted); }

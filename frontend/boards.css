@@ -1,0 +1,20 @@
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(244px,.91fr);
+  grid-template-areas: 'nav nav nav' 'mast mast tools' 'metrics metrics metrics' 'plot plot detail' 'plot plot proof' 'queue queue queue' 'foot foot foot';
+  grid-auto-rows: min-content;
+  gap: 19px;
+  padding: clamp(18px,2.8vw,42px);
+  max-width: 1720px;
+  margin-inline: auto;
+}
+
+
+.nav { display: flex; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid #315057; padding-bottom: 11px; }
+.nav-note { margin-left: auto; }
+.tools { align-self: center; justify-self: end; }
+.tide-scale { display: flex; justify-content: space-between; margin: 0 0 7px; color: var(--muted); font: 12px ui-monospace; }
+.tide-track { position: relative; height: 28px; border-bottom: 1px solid #284f54; background: repeating-linear-gradient(90deg,#14323a 0 calc(20% - 1px),#2e565a calc(20% - 1px) 20%); }
+.tide-track .chart-mark { position: absolute; left: var(--start); width: min(var(--span),14%); min-height: 22px; height: 22px; top: 2px; text-align: left; }
+.kpi { background: #173139; border-left: 3px solid #70c1bf; }
+.list-panel #list { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); }
