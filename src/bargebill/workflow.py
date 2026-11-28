@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -11,15 +12,20 @@ from .tide_replay.service import replay_tidal_berth_sheet, review_dock_stay_esti
 from .dock_sked.contracts import TidalBerthSheetCapacity
 from .dock_sked.service import prepare_tidal_berth_sheet, propose_tidal_berth_sheet_line
 from .dredge_balance.service import compare, districts, tidal_berth_sheet_physical_readout, balance_tidal_berth_sheet
+from .berth_handover.contracts import resolve_progress
+from .berth_handover.estimate import cohort_actual_half_hours
+from .berth_handover.register import late_progress_summary
+from .berth_handover.service import build_handover_lines, handover_audit, replan_basis
+from .berth_handover.storage import ProgressBook, load_shift_progress
 from .berth_register.export import digest
 from .settings import AREA_LIMIT, CHANNELS, CHANNEL_LIMITS, DEFAULT_BUDGET, SIGNALS, TARGET_NAME
-from .settings import EVALUATION_END, FREEZE, VALIDATION_START, EMBARGO_HOURS, MODEL_LABEL, CAPACITY_LABEL
+from .settings import EVALUATION_END, FREEZE, VALIDATION_START, EMBARGO_HOURS, MODEL_LABEL, CAPACITY_LABEL, SHIFT_HOURS, CURRENT_SHIFT
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class TidalBerthSheetDesk:
-    def __init__(self, records=ROOT / 'sample_data', manifest_correction_window=None):
+    def __init__(self, records=ROOT / 'sample_data', manifest_correction_window=None, progress_records=None, progress_path=None):
         self.manifest_correction_window = manifest_correction_window or ManifestCorrectionWindow(VALIDATION_START, EVALUATION_END, FREEZE, EMBARGO_HOURS)
         self.barge_manifest_intake, berthing_receipts, self.berthing_receipt_rejections = load_barge_manifest_packet(records)
         self.barge_manifest_population = reconstruct_barge_manifest_history(self.barge_manifest_intake.records, berthing_receipts, self.manifest_correction_window)
@@ -30,6 +36,78 @@ class TidalBerthSheetDesk:
         self.forecasts = {key: review_dock_stay_estimate(self.active_barge_manifests[key], dock_stay_estimate, self.tide_clearance_report)
                           for key, dock_stay_estimate in self.dock_stay_estimates.items()}
         self.replay = lru_cache(maxsize=16)(self._replay)
+        seed = progress_records if progress_records is not None else self._seed_progress(records)
+        self._seed_records = tuple(seed)
+        self.progress_book = ProgressBook(path=progress_path, seed=seed)
+        self.cohort_medians, self.cohort_support = cohort_actual_half_hours(self.barge_manifest_population)
+
+    @staticmethod
+    def _seed_progress(records):
+        return load_shift_progress(Path(records) / 'shift_progress.csv')[0]
+
+    def with_fresh_progress(self):
+        """共享模型只为演练复制出独立进度本，避免登记互相污染。"""
+        import copy
+        clone = copy.copy(self)
+        clone.progress_book = ProgressBook(seed=self._seed_records)
+        return clone
+
+    @property
+    def freeze(self):
+        return self.manifest_correction_window.manifest_correction_frozen_at
+
+    def handover_as_of(self):
+        """默认按已收到的最新进度排；签发时再把这个时点固化。"""
+        return self.progress_book.as_of(self.freeze)
+
+    def record_progress(self, record):
+        if record.key not in self.active_barge_manifests:
+            raise ValueError('unknown_progress_ticket')
+        manifest = self.active_barge_manifests[record.key]
+        if record.manifest_revision != manifest.manifest_revision:
+            raise ValueError('progress_revision_mismatch')
+        if record.original_slots != manifest.shift_slots:
+            raise ValueError('progress_demand_mismatch')
+        return self.progress_book.append(record)
+
+    def handover_sheet(self, budget=DEFAULT_BUDGET, shift_count=4, as_of=None):
+        """交接班计划：在读时点看到多少进度，就只排多少。"""
+        if not isinstance(shift_count, int) or not 1 <= shift_count <= 8:
+            raise ValueError('shift_count_out_of_range')
+        self.tidal_berth_sheet_capacity(budget)
+        moment = as_of or self.handover_as_of()
+        snapshots = resolve_progress(self.progress_book.load(), moment)
+        lines, shifts = build_handover_lines(self.active_barge_manifests, self.forecasts, snapshots, self.cohort_medians,
+                                             self.cohort_support, self.freeze, budget, shift_count, SHIFT_HOURS)
+        audit = handover_audit(lines, shifts, budget)
+        replan = replan_basis(lines, shifts)
+        return {
+            'budget': budget, 'shift_count': shift_count, 'shift': CURRENT_SHIFT,
+            'as_of': moment.isoformat(), 'freeze': self.freeze.isoformat(),
+            'audit': audit, 'shifts': [shift.present() for shift in shifts], 'replan': replan,
+            'stale_progress': late_progress_summary(self.progress_book.load(), moment),
+            'rows': [line.present() for line in lines],
+        }
+
+    def preview_handover(self, budget=DEFAULT_BUDGET, shift_count=4, as_of=None):
+        sheet = self.handover_sheet(budget, shift_count, as_of)
+        return {'plan': sheet, 'document': digest(sheet), 'backcheck': self.tide_clearance_report.serialize(),
+                'dataset': self.barge_manifest_population.counts(), 'model': MODEL_LABEL,
+                'capacity_label': CAPACITY_LABEL, 'target': TARGET_NAME, 'channels': CHANNELS,
+                'progress': self.progress_snapshot(sheet['as_of'])}
+
+    def progress_snapshot(self, as_of=None):
+        moment = as_of if isinstance(as_of, datetime) else (datetime.fromisoformat(as_of) if as_of else self.handover_as_of())
+        latest = self.progress_book.latest_received()
+        return {
+            'as_of': moment.isoformat(), 'latest_received': None if latest is None else latest.isoformat(),
+            'records': len(self.progress_book.load()),
+            'visible': len(resolve_progress(self.progress_book.load(), moment)),
+            'working': sum(1 for snap in resolve_progress(self.progress_book.load(), moment).values() if snap.state == 'working'),
+            'completed': sum(1 for snap in resolve_progress(self.progress_book.load(), moment).values() if snap.state == 'completed'),
+            'missing': sum(1 for snap in resolve_progress(self.progress_book.load(), moment).values() if snap.missing_progress),
+            'stale': len(late_progress_summary(self.progress_book.load(), moment)),
+        }
 
     def _replay(self, budget):
         return compare(self.dock_stay_estimate_model, self.tide_clearance_report, self.barge_manifest_population.tide_clearance_holdout, self.tidal_berth_sheet_capacity(budget)).json()

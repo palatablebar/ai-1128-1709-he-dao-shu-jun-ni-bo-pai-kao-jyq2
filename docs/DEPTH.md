@@ -14,6 +14,7 @@
 | M6 | 工位和容量分派 | dock_sked | `src/bargebill/dock_sked/service.py` `src/bargebill/dock_sked/contracts.py` | `tests/test_dock_sked.py` |
 | M7 | 渠道会计和历史效果回放 | dredge_balance | `src/bargebill/dredge_balance/service.py` `src/bargebill/dredge_balance/contracts.py` | `tests/test_dredge_balance.py` |
 | M8 | 签发事务、重试与归档 | berth_register | `src/bargebill/berth_register/service.py` `src/bargebill/berth_register/contracts.py` | `tests/test_berth_register.py` |
+| M9 | 当班进度、交接单与改排 | berth_handover | `src/bargebill/berth_handover/service.py` `src/bargebill/berth_handover/estimate.py` `src/bargebill/berth_handover/register.py` | `tests/test_berth_handover.py` `tests/test_handover_register.py` `tests/test_handover_http.py` |
 
 ## 边界复核
 
@@ -31,3 +32,7 @@
 | TRAP-19 | 裁决顺序随输入排序变化 | `src/bargebill/dock_sked/service.py` | `tests/test_dock_sked.py::test_trap_19_priority_is_order_independent` |
 | TRAP-23 | 隔离窗边界被重复归档 | `src/bargebill/tide_clearance/service.py` | `tests/test_tide_clearance.py::test_trap_23_embargo_membership_is_half_open` |
 | TRAP-26 | 旧版本覆盖签发 | `src/bargebill/berth_register/service.py` | `tests/test_berth_register.py::test_trap_26_stale_version_preserves_signed_document` |
+| TRAP-61 | 缺进度在靠船提前释放班额 | `src/bargebill/berth_handover/estimate.py` | `tests/test_berth_handover.py::test_missing_progress_on_started_vessel_locks_original_quota` |
+| TRAP-62 | 赶潮船错过最后可行班次 | `src/bargebill/berth_handover/service.py` | `tests/test_berth_handover.py::test_tide_critical_vessel_never_misses_last_feasible_shift` |
+| TRAP-63 | 晚到进度改写已签交接单 | `src/bargebill/berth_handover/register.py` | `tests/test_handover_register.py::test_late_progress_cannot_rewrite_a_signed_sheet` |
+| TRAP-64 | 重试签发重复入账 | `src/bargebill/berth_handover/register.py` | `tests/test_handover_register.py::test_retry_of_the_same_sheet_does_not_double_book` |

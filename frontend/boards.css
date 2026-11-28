@@ -1,7 +1,7 @@
 .shell {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(244px,.91fr);
-  grid-template-areas: 'nav nav nav' 'mast mast tools' 'metrics metrics metrics' 'plot plot detail' 'plot plot proof' 'queue queue queue' 'foot foot foot';
+  grid-template-areas: 'nav nav nav' 'mast mast tools' 'metrics metrics metrics' 'plot plot detail' 'plot plot proof' 'shifts shifts shifts' 'queue queue queue' 'foot foot foot';
   grid-auto-rows: min-content;
   gap: 19px;
   padding: clamp(18px,2.8vw,42px);
@@ -18,3 +18,23 @@
 .tide-track .chart-mark { position: absolute; left: var(--start); width: min(var(--span),14%); min-height: 22px; height: 22px; top: 2px; text-align: left; }
 .kpi { background: #173139; border-left: 3px solid #70c1bf; }
 .list-panel #list { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); }
+.shift-panel { grid-area: shifts; }
+.shift-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(168px,1fr)); gap: 9px; }
+.shift-card { border: 1px solid #31565a; background: #14323a; padding: 9px; }
+.shift-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 7px; }
+.shift-card h3 { margin: 0; font-size: 13px; }
+.shift-card small { color: var(--muted); font: 11px ui-monospace; }
+.shift-card dl { display: grid; grid-template-columns: minmax(56px,.8fr) minmax(0,1fr); gap: 0; margin: 7px 0 0; }
+.shift-card dt,.shift-card dd { margin: 0; padding: 3px 0; font-size: 10.5px; border-bottom: 1px solid #26464c; }
+.shift-card dt { color: var(--muted); }
+.shift-card dd { text-align: right; font-weight: 640; overflow-wrap: anywhere; }
+.meter { display: flex; height: 7px; background: #0f2a31; border-radius: 2px; overflow: hidden; }
+.meter .spent { background: var(--good); }
+.meter .reserved { background: var(--accent); opacity: .55; }
+.meter .free { background: #234850; }
+#progress-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 9px; margin-top: 15px; }
+#progress-form h3 { grid-column: 1 / -1; }
+#progress-form label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--muted); }
+#progress-form input, #progress-form select { width: 100%; }
+#progress-form button { grid-column: 1 / -1; }
+#progress-issued { display: block; margin-top: 9px; color: var(--good); font-size: 11px; }

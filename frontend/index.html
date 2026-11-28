@@ -2,24 +2,40 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>河道疏浚泥驳排靠</title><link rel="stylesheet" href="/assets/boards.css"><link rel="stylesheet" href="/assets/drawing.css"><link rel="stylesheet" href="/assets/cards.css"><link rel="stylesheet" href="/assets/flows.css"><link rel="stylesheet" href="/assets/ledger.css"><link rel="stylesheet" href="/assets/states.css">
 <script type="module" src="/assets/workbench.js"></script></head>
-<body><main class="shell"><nav class="nav" aria-label="工作区"><span class="brand">河道调度席</span><a href="#chart">业务分布</a><a href="#queue">今日靠泊单</a><a href="#evidence-section">签发记录</a><span class="nav-note">航务工班值班长</span></nav>
+<body><main class="shell"><nav class="nav" aria-label="工作区"><span class="brand">河道调度席</span><a href="#shifts">各班占额</a><a href="#queue">交接班单据</a><a href="#sign">签发与改排依据</a><span class="nav-note">航务工班值班长</span></nav>
 <header class="mast"><p class="desk">航务工班值班长 / 泊松广义线性回归</p><h1>河道疏浚泥驳排靠</h1></header>
-<section class="tools" aria-label="计划设置">
-      <form id="plan-form"><label for="budget">作业班额度</label><input id="budget" name="budget" type="number" min="0" max="150" value="17" required>
-        <button class="primary" id="recalc" type="submit">重算方案</button><a id="csv" href="/api/plan.csv" download>导出清单</a></form>
+<section class="tools" aria-label="交接班设置">
+      <form id="plan-form"><label for="budget">每班班额</label><input id="budget" name="budget" type="number" min="0" max="150" value="17" required>
+        <label for="shifts">班次数</label><input id="shifts" name="shifts" type="number" min="1" max="8" value="4" required>
+        <button class="primary" id="recalc" type="submit">重算交接</button><a id="csv" href="/api/handover.csv" download>导出交接单</a></form>
       <p id="message" role="status">正在载入…</p></section>
-<dl class="kpis" aria-label="计划摘要"><div class="kpi"><dt>已安排</dt><dd id="scheduled">—</dd></div><div class="kpi"><dt>候补</dt><dd id="queued">—</dd></div><div class="kpi"><dt>留置</dt><dd id="held">—</dd></div><div class="kpi"><dt>额度使用</dt><dd id="spent">—</dd></div></dl>
+<dl class="kpis" aria-label="交接班摘要"><div class="kpi"><dt>在靠续作</dt><dd id="continuing">—</dd></div><div class="kpi"><dt>本班新排</dt><dd id="scheduled">—</dd></div><div class="kpi"><dt>候补 / 留置</dt><dd id="queued">—</dd></div><div class="kpi"><dt>班额使用</dt><dd id="spent">—</dd></div></dl>
 <section class="panel plot-panel" id="chart" aria-labelledby="plot-heading">
       <div class="panel-head"><h2 id="plot-heading">靠泊时窗轨道</h2><small>点击单据查看依据</small></div>
       <div id="plot"></div></section>
 <section class="panel detail-panel" aria-labelledby="detail-heading"><div class="panel-head">
-      <h2 id="detail-heading">潮窗与靠泊依据</h2><strong id="detail-key"></strong></div><div class="details" id="detail"></div></section>
-<section class="panel evidence-panel" id="evidence-section" aria-labelledby="evidence-heading">
-      <div class="panel-head"><h2 id="evidence-heading">班组与潮窗余位</h2></div><div class="details" id="evidence"></div>
+      <h2 id="detail-heading">剩余占泊与进度</h2><strong id="detail-key"></strong></div><div class="details" id="detail"></div>
+      <form id="progress-form" aria-label="登记当班进度">
+        <h3>登记进度</h3>
+        <label><span>泊位</span> <input id="progress-berth" maxlength="32" placeholder="如 东区-1-B1"></label>
+        <label><span>已卸 m³</span> <input id="progress-unloaded" type="number" min="0" step="0.1"></label>
+        <label><span>剩余班额</span> <input id="progress-remaining" type="number" min="0" max="24" step="1"></label>
+        <label><span>状态</span> <select id="progress-state"><option value="working">在靠作业</option><option value="completed">卸载完工</option></select></label>
+        <label><span>登记人</span> <input id="progress-operator" maxlength="40" autocomplete="name"></label>
+        <button class="primary" id="progress-submit" type="submit" disabled>登记进度</button>
+      </form>
+      <output id="progress-issued" aria-live="polite"></output></section>
+<section class="panel shift-panel" id="shifts" aria-labelledby="shift-heading">
+      <div class="panel-head"><h2 id="shift-heading">各班占额</h2><small id="shift-note">在靠船保留原泊位，跨班作业留班额</small></div>
+      <div id="shift-grid" class="shift-grid"></div>
+      <div class="details" id="shift-audit"></div></section>
+<section class="panel evidence-panel" id="sign" aria-labelledby="evidence-heading">
+      <div class="panel-head"><h2 id="evidence-heading">签发与改排依据</h2></div><div class="details" id="evidence"></div>
       <form id="signature"><label><span>签发人</span> <input id="operator" maxlength="40" required autocomplete="name"></label>
-        <button class="primary" id="publish" type="submit" disabled>登记签发</button></form><output id="issued" aria-live="polite"></output></section>
+        <button class="primary" id="publish" type="submit" disabled>签出交接单</button></form><output id="issued" aria-live="polite"></output>
+      <div class="details" id="replan"></div></section>
 <section class="panel list-panel" id="queue" aria-labelledby="queue-heading">
-      <div class="panel-head"><h2 id="queue-heading">今日靠泊单</h2><span id="shown"></span>
-        <select id="filter" aria-label="按去向筛选"><option value="all">全部去向</option><option value="scheduled">已安排</option><option value="queued">候补</option><option value="held">留置</option></select></div>
+      <div class="panel-head"><h2 id="queue-heading">交接班单据</h2><span id="shown"></span>
+        <select id="filter" aria-label="按去向筛选"><option value="all">全部去向</option><option value="continuing">在靠续作</option><option value="completed">卸载完工</option><option value="scheduled">本班新排</option><option value="queued">候补</option><option value="held">留置</option></select></div>
       <div class="list-scroll"><ul id="list"></ul></div></section>
 <footer class="footer"><span id="version"></span><span>模拟业务单据</span></footer></main></body></html>
